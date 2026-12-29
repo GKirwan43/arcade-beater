@@ -45,7 +45,7 @@ The same button presses always give the same game, red cars included. So the pla
 
 The viewer then plays the winning presses in one unbroken game. The game's code and memory are never changed.
 
-New Rally-X has no known ending. From round 16 the mazes, rocks and number of red cars repeat every 16 rounds, so
-clearing round 31 beats every combination seen.
+All 254 rounds are cleared without losing a car. That is as far as the game goes: round 255 loads as garbage, and the
+game crashes back to its title screen with 99 credits. This was seen in FBNeo, not checked on a real machine.
 
 To add a game, follow [RULES.md](RULES.md).
