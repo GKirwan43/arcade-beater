@@ -1,4 +1,4 @@
-"""Plays the saved routes in a fresh game, live in the browser. See README.md."""
+"""Plays the saved routes in a fresh game, live in the browser."""
 import argparse
 import io
 import json

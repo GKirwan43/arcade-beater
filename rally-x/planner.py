@@ -1,4 +1,4 @@
-"""Works out how to clear each round, and saves the button presses in routes.jsonl. See README.md."""
+"""Works out how to clear each round, and saves the button presses in routes.jsonl."""
 import argparse
 import multiprocessing as mp
 import os
