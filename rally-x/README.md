@@ -3,6 +3,9 @@
 Clears round after round of New Rally-X without losing a car. `planner.py` works out the button presses, and
 `viewer.py` plays them in your copy of the game while you watch in the browser.
 
+The moves were not written by hand: the algorithm in `planner.py` found them. The viewer plays them back, so it does not
+decide anything live.
+
 ## You need
 
 **The emulator and game are not included.** Install the emulator separately and use your own copy of the game.
@@ -18,22 +21,24 @@ Tested on Windows only.
 
 ## Watch it
 
-Give it the paths to your own core and game:
+From this folder, with the paths to your own core and game:
 
     python viewer.py --core C:\RetroArch-Win64\cores\fbneo_libretro.dll --rom C:\path\to\nrallyx.zip
 
-Or set `RALLYX_CORE` and `RALLYX_ROM` once, and leave them out. There is no sound.
+It opens in your browser, with buttons for speed and Restart. There is no sound. Ctrl+C stops it.
 
-The rounds in `routes/` are already planned. They only fit the FBNeo version and game file they were made with. If the
-viewer says a round starts differently, plan your own.
+To avoid typing the paths each time, set `RALLYX_CORE` and `RALLYX_ROM` to them.
+
+The rounds in `routes.jsonl` are already planned. They only fit the FBNeo version and game file they were made with. If
+the viewer says a round starts differently, plan your own.
 
 ## Plan your own
 
 These need the same `--core` and `--rom`:
 
-    python planner.py --routes work/mine        plan rounds 1 to 31 in a new folder
-    python viewer.py --routes work/mine         watch them
-    python planner.py --rounds 300              add more rounds to routes/
+    python planner.py --routes mine.jsonl       plan rounds 1 to 31 in a new file
+    python viewer.py --routes mine.jsonl        watch them
+    python planner.py --rounds 300              add more rounds to routes.jsonl
     python planner.py --check                   replay every saved round, to prove it works
 
 A round takes 10 seconds to a minute to plan, depending on the PC.

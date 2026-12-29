@@ -1,4 +1,4 @@
-"""Works out how to clear each round, and saves the button presses in routes/. See README.md."""
+"""Works out how to clear each round, and saves the button presses in routes.jsonl. See README.md."""
 import argparse
 import multiprocessing as mp
 import os
@@ -9,9 +9,8 @@ import zlib
 
 import numpy as np
 
-from connect import (DOWN, LEFT, RIGHT, SMOKE, UP, HERE, Emulator, add_paths, boot, cars, cell, fingerprint, flags, lives, on_screen,
-                     position, read_route, ready, rocks, route_path, use_paths,
-                     write_route)
+from connect import (DOWN, HERE, LEFT, RIGHT, SMOKE, UP, Emulator, add_paths, boot, cars, cell, fingerprint, flags, frames,
+                     lives, on_screen, position, read_routes, ready, rocks, use_paths, write_route)
 
 WAYS = {"U": (0, -1, UP), "D": (0, 1, DOWN), "L": (-1, 0, LEFT), "R": (1, 0, RIGHT)}
 BACK = dict(U="D", D="U", L="R", R="L")
@@ -187,23 +186,23 @@ def next_round(emulator, state):
     """Waits, with nothing pressed, for the next round to start."""
     emulator.load(state)
     counted = False
-    for frames in range(1, 3001):
+    for waited in range(1, 3001):
         emulator.run()
         state = emulator.save()
         if len(flags(state)) == 10:
             counted |= not ready(state)
             if counted and ready(state) and on_screen(state):
-                return bytes(frames), state
+                return bytes(waited), state
     return None
 
 
-def replay(emulator, folder, number, state):
+def replay(emulator, route, state):
     """Plays a saved round from `state`. Gives the state after it, or stops if it isn't a clean clear."""
-    route = read_route(folder, number)
+    number = route["round"]
     if fingerprint(state) != route["start"]:
         raise SystemExit(f"Round {number}: the game is not in the state this route starts from. Is it a different FBNeo or ROM?")
     cars_left, won = lives(state), None
-    for keys in route["frames"]:
+    for keys in frames(route):
         emulator.run(keys)
         state = emulator.save()
         if lives(state) < cars_left:
@@ -219,7 +218,7 @@ def replay(emulator, folder, number, state):
 def main():
     options = argparse.ArgumentParser(description=__doc__)
     options.add_argument("--rounds", type=int, default=31, help="plan up to this round (default 31)")
-    options.add_argument("--routes", default=str(HERE / "routes"), help="folder for the routes. An empty one starts again from round 1")
+    options.add_argument("--routes", default=str(HERE / "routes.jsonl"), help="file for the routes. A new one starts again from round 1")
     options.add_argument("--workers", type=int, default=max(1, (os.cpu_count() or 4) - 4), help="copies of the game to test routes in")
     options.add_argument("--check", action="store_true", help="only replay the saved rounds, to prove they still work")
     add_paths(options)
@@ -228,8 +227,8 @@ def main():
 
     emulator = Emulator()
     state, number = boot(emulator), 1
-    while route_path(args.routes, number).exists() and (args.check or number <= args.rounds):
-        state = replay(emulator, args.routes, number, state)
+    for route in read_routes(args.routes):
+        state = replay(emulator, route, state)
         number += 1
     if number > 1:
         print(f"{number - 1} saved rounds replayed: all cleared without losing a car", flush=True)

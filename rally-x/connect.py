@@ -5,6 +5,7 @@ import ctypes as C
 import hashlib
 import json
 import os
+import tempfile
 from pathlib import Path
 
 import numpy as np
@@ -48,16 +49,15 @@ class Emulator:
         for path, what in ((core, "FBNeo core"), (rom, "New Rally-X game file")):
             if not os.path.exists(path):
                 raise SystemExit(f"Can't find the {what}: {path}")
-        work = HERE / "work"
-        for folder in ("system", "save"):
-            (work / folder).mkdir(parents=True, exist_ok=True)
-        system, save = (C.c_char_p(str(work / folder).encode()) for folder in ("system", "save"))
+        folder = Path(tempfile.gettempdir()) / "arcade-beater"  # the core wants somewhere to keep its own files
+        folder.mkdir(exist_ok=True)
+        folder = C.c_char_p(str(folder).encode())
         self.keys, self.frame, self.draw = set(), None, False
 
         def environment(command, data):
             command &= 0xFFFF
             if command in (9, 31):  # the system and save folders
-                C.cast(data, C.POINTER(C.c_char_p))[0] = (system if command == 9 else save).value
+                C.cast(data, C.POINTER(C.c_char_p))[0] = folder.value
                 return True
             if command == 10:  # pixel format: 1 is 32-bit, 2 is 16-bit
                 self.format = C.cast(data, C.POINTER(C.c_int))[0]
@@ -148,31 +148,30 @@ def boot(emulator, after_frame=lambda: None):
     raise SystemExit("The game did not start")
 
 
-# Routes: one JSON file for each round, holding its button presses and a fingerprint of the game before and after.
+# Routes: a text file with one line of JSON for each round, holding its button presses and a fingerprint of the game
+# before and after.
 def fingerprint(state): return hashlib.sha1(state).hexdigest()
-def route_path(folder, number): return Path(folder) / f"{number:03d}.json"
 
 
-def pack(presses):
-    """[button mask, frames] pairs from one mask per frame."""
-    runs = []
+def write_route(path, number, start, presses, end):
+    runs = []  # [button mask, frames] pairs
     for mask in presses:
         if runs and runs[-1][0] == mask:
             runs[-1][1] += 1
         else:
             runs.append([mask, 1])
-    return runs
+    with open(path, "a", newline="\n") as file:
+        file.write(json.dumps(dict(round=number, start=fingerprint(start), end=fingerprint(end), presses=runs), separators=(",", ":")) + "\n")
 
 
-def write_route(folder, number, start, presses, end):
-    path = route_path(folder, number)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_suffix(".tmp")
-    temporary.write_text(json.dumps(dict(round=number, start=fingerprint(start), end=fingerprint(end), lives=lives(end), presses=pack(presses))))
-    os.replace(temporary, path)
+def read_routes(path):
+    # The planner may be part way through writing the last line, so only take whole ones.
+    lines = Path(path).read_text().split("\n")[:-1] if Path(path).exists() else []
+    return [json.loads(line) for line in lines]
 
 
-def read_route(folder, number):
-    route = json.loads(route_path(folder, number).read_text())
-    route["frames"] = [[k for k in range(16) if mask >> k & 1] for mask, count in route["presses"] for _ in range(count)]
-    return route
+def frames(route):
+    """The buttons held on each frame."""
+    for mask, count in route["presses"]:
+        for _ in range(count):
+            yield [k for k in range(16) if mask >> k & 1]

@@ -9,7 +9,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from PIL import Image
 
-from connect import FPS, HERE, Emulator, add_paths, boot, fingerprint, flags, lives, read_route, route_path, use_paths
+from connect import FPS, HERE, Emulator, add_paths, boot, fingerprint, flags, frames, lives, read_routes, use_paths
 
 SPEEDS = (1, 2, 4, 8, 16)
 status = dict(speed=1, round=1, flags=10, cars=0, crashes=0, state="Starting")
@@ -96,17 +96,19 @@ class Player:
     def play(self):
         status.update(round=1, flags=10, crashes=0, state="Starting")
         self.emulator.load(self.power_on)
+        routes = read_routes(self.routes)
         state, number = boot(self.emulator, self.after_frame), 1
         while True:
             status.update(round=number, flags=len(flags(state)), cars=lives(state))
-            while not route_path(self.routes, number).exists():
+            while len(routes) < number:
                 status["state"] = f"All {number - 1} planned rounds cleared. Run planner.py for more"
                 self.wait()
-            route = read_route(self.routes, number)
+                routes = read_routes(self.routes)
+            route = routes[number - 1]
             if fingerprint(state) != route["start"]:
                 return f"Round {number} starts differently here. Is it a different FBNeo or ROM?"
             status["state"] = "Playing"
-            for keys in route["frames"]:
+            for keys in frames(route):
                 self.emulator.run(keys)
                 state = self.emulator.save()
                 status["crashes"] += lives(state) < status["cars"]
@@ -119,7 +121,7 @@ class Player:
 
 def main():
     options = argparse.ArgumentParser(description=__doc__)
-    options.add_argument("--routes", default=str(HERE / "routes"), help="folder of routes to play")
+    options.add_argument("--routes", default=str(HERE / "routes.jsonl"), help="file of routes to play")
     options.add_argument("--port", type=int, default=8770)
     options.add_argument("--speed", type=int, choices=SPEEDS, default=1)
     options.add_argument("--no-open", action="store_true", help="don't open the browser")
